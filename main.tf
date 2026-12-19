@@ -9,7 +9,7 @@ locals {
 
   aws_image_id          = local.enabled ? data.aws_ssm_parameter.linux_ami[0].value : ""
   aws_instance_vpc_id   = one(data.aws_subnet.lookup.*.vpc_id)
-  aws_instance_userdata = base64encode(local.enabled ? data.template_cloudinit_config.this[0].rendered : "")
+  aws_instance_userdata = base64encode(local.enabled ? data.cloudinit_config.this[0].rendered : "")
 
   dns_enabled        = local.enabled && local.eip_enabled && var.dns.enabled
   dns_names          = var.dns.names
@@ -232,7 +232,7 @@ resource "random_password" "k3s_cluster_token" {
   special = false
 }
 
-data "template_cloudinit_config" "this" {
+data "cloudinit_config" "this" {
   count = local.enabled ? 1 : 0
 
   gzip          = true
