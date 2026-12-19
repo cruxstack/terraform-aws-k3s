@@ -5,7 +5,7 @@ output "kubeconfg_ssm_parameter" {
 }
 
 output "eip_public_ips" {
-  value = local.eip_enabled ? aws_eip.this.*.public_ip : []
+  value = local.eip_enabled ? aws_eip.this[*].public_ip : []
 }
 
 output "oidc_provider_arn" {
