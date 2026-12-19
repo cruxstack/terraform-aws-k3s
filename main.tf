@@ -85,7 +85,7 @@ module "k3s_server_label" {
 
 module "k3s_servers" {
   source  = "cloudposse/ec2-autoscale-group/aws"
-  version = "0.41.0"
+  version = "0.43.1"
 
   image_id                = local.aws_image_id
   instance_type           = local.k3s_server_instances.types[0].type
@@ -160,7 +160,7 @@ module "k3s_agent_label" {
 
 module "k3s_agents" {
   source  = "cloudposse/ec2-autoscale-group/aws"
-  version = "0.41.0"
+  version = "0.43.1"
 
   image_id                = local.aws_image_id
   instance_type           = local.k3s_agent_instances.types[0].type
@@ -355,7 +355,7 @@ resource "aws_eip" "this" {
 
 module "eip_manager" {
   source  = "cruxstack/eip-manager/aws"
-  version = "0.3.0"
+  version = "0.3.2"
 
   enabled         = local.eip_enabled
   attributes      = ["eip-manager"]
