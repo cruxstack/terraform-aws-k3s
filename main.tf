@@ -3,12 +3,12 @@ locals {
   name_fallback = "k3s-cluster-${random_string.k3s_cluster_random_suffix.result}"
   name          = coalesce(module.this.name, var.name, local.name_fallback)
 
-  aws_account_id  = one(data.aws_caller_identity.current.*.id)
-  aws_region_name = one(data.aws_region.current.*.name)
-  aws_partition   = one(data.aws_partition.current.*.partition)
+  aws_account_id  = one(data.aws_caller_identity.current[*].id)
+  aws_region_name = one(data.aws_region.current[*].name)
+  aws_partition   = one(data.aws_partition.current[*].partition)
 
   aws_image_id          = local.enabled ? data.aws_ssm_parameter.linux_ami[0].value : ""
-  aws_instance_vpc_id   = one(data.aws_subnet.lookup.*.vpc_id)
+  aws_instance_vpc_id   = one(data.aws_subnet.lookup[*].vpc_id)
   aws_instance_userdata = base64encode(local.enabled ? data.cloudinit_config.this[0].rendered : "")
 
   dns_enabled        = local.enabled && local.eip_enabled && var.dns.enabled
@@ -20,7 +20,7 @@ locals {
   eip_count             = local.eip_enabled ? local.k3s_server_instances.count : 0
   eip_manager_key_name  = "aws-eip-pool"
   eip_manager_key_value = module.k3s_label.id
-  eip_public_ips        = aws_eip.this.*.public_ip
+  eip_public_ips        = aws_eip.this[*].public_ip
 
   oidc_enabled      = local.enabled && var.k3s_oidc.enabled
   oidc_issuer_url   = module.oidc.issuer_url
@@ -32,12 +32,12 @@ locals {
 
   k3s_version          = var.k3s_version
   k3s_cluster_token    = local.enabled ? random_password.k3s_cluster_token[0].result : ""
-  k3s_cluster_ips      = [for x in aws_eip.this : x.public_ip]
   k3s_server_instances = var.k3s_server_instances
   k3s_agent_instances  = var.k3s_agent_instances
 
   ssm_param_namespace = "/${trim(coalesce(var.ssm_param_namespace, "/k3s-cluster/${local.name}"), "/")}"
 
+  # tflint-ignore: terraform_unused_declarations
   ssm_sessions = {
     enabled          = var.ssm_sessions.enabled
     logs_bucket_name = try(coalesce(var.ssm_sessions.logs_bucket_name, var.logs_bucket_name), "")
