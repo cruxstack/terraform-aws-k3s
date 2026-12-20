@@ -101,8 +101,9 @@ instances policy. Agents are replaced after 7 days.
 ## How it works
 
 1. Every node runs the same user data. The first server to create the
-   `<ssm_param_namespace>/server/init-status` parameter becomes the leader and
-   starts K3s with embedded etcd.
+   `<ssm_param_namespace>/server/<cluster-id>/init-status` parameter becomes
+   the leader and starts K3s with embedded etcd. Terraform generates a new
+   `<cluster-id>` each time it creates the cluster.
 2. The leader publishes its kubeconfig as a `SecureString` parameter at
    `<ssm_param_namespace>/server/kubeconfig`. It points at the first name in
    `dns.names` when set, else the leader's public IP, else its private IP.
@@ -120,8 +121,8 @@ group, `ssm:GetParameter` and `ssm:PutParameter` under the namespace,
 Things to know:
 
 - Nodes create the SSM parameters, not Terraform, so `terraform destroy`
-  leaves them. Delete them before you create a cluster in the same namespace
-  again, or the new servers try to join the old leader.
+  leaves them. A re-created cluster ignores the old `init-status`, and its
+  leader overwrites `kubeconfig`.
 - Give each cluster in an account and region its own `ssm_param_namespace`.
 - The user data holds the cluster join token and, with OIDC, the service
   account signing key. Anyone who can read the instances' user data can read
@@ -131,8 +132,7 @@ Things to know:
 
 All nodes share one security group. It allows all traffic between nodes,
 HTTP and HTTPS from `vpc_security_group_managed_rules`, and the API server
-from `k3s_admin_allowed_cidrs`. The rule for `k3s_admin_allowed_cidrs` uses
-protocol `-1`, so it allows all traffic from those CIDRs, not only port 6443.
+on TCP port 6443 from `k3s_admin_allowed_cidrs`.
 
 With `eip_enabled`, the module creates one Elastic IP per server, and the
 [eip-manager](https://github.com/cruxstack/terraform-aws-eip-manager) module

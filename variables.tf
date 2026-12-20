@@ -1,8 +1,9 @@
 # ================================================================== general ===
 
 variable "k3s_version" {
-  type    = string
-  default = "stable"
+  type        = string
+  description = "K3s version to install: `stable`, `latest`, or a release such as `v1.33.1+k3s1`."
+  default     = "stable"
   validation {
     condition     = length(regex("(stable|latest|v[0-9]+\\.[0-9]+\\.[0-9]+(?:-rc[0-9]+)*\\+k3.+)", var.k3s_version)) > 0
     error_message = "version must be 'stable', 'latest', or valid literal k3s version"
@@ -82,8 +83,9 @@ variable "ssm_sessions" {
 }
 
 variable "ssm_param_namespace" {
-  type    = string
-  default = "/k3s-cluster"
+  type        = string
+  description = "SSM Parameter Store path for the cluster's `init-status` and `kubeconfig` parameters."
+  default     = "/k3s-cluster"
 }
 
 # --------------------------------------------------------------- networking ---
@@ -96,7 +98,8 @@ variable "dns" {
     names            = optional(list(string), [])
     ttl              = optional(number, 300)
   })
-  default = {}
+  description = "Route 53 A records for the servers' Elastic IPs: `enabled`, `parent_zone_id`, `names` and `ttl`."
+  default     = {}
 }
 
 variable "vpc_security_group_managed_rules" {
@@ -110,7 +113,8 @@ variable "vpc_security_group_managed_rules" {
       cidrs   = optional(list(string), ["0.0.0.0/0"])
     }), {})
   })
-  default = {}
+  description = "HTTP and HTTPS ingress rules for the nodes, each with `enabled` and `cidrs`. Both are open to `0.0.0.0/0` by default."
+  default     = {}
 }
 
 variable "vpc_security_group_ids" {

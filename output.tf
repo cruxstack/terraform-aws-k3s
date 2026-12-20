@@ -1,11 +1,13 @@
 # ============================================================ infastructure ===
 
 output "kubeconfg_ssm_parameter" {
-  value = module.this.enabled ? "${local.ssm_param_namespace}/server/kubeconfig" : ""
+  description = "Name of the SSM parameter that holds the kubeconfig."
+  value       = module.this.enabled ? "${local.ssm_param_namespace}/server/kubeconfig" : ""
 }
 
 output "eip_public_ips" {
-  value = local.eip_enabled ? aws_eip.this[*].public_ip : []
+  description = "Public IPs of the servers' Elastic IPs (empty unless `eip_enabled`)."
+  value       = local.eip_enabled ? aws_eip.this[*].public_ip : []
 }
 
 output "oidc_provider_arn" {
@@ -24,18 +26,22 @@ output "oidc_issuer_url" {
 }
 
 output "oidc_test_iam_role_arn" {
-  value = module.oidc_test.iam_role_arn
+  description = "ARN of the IRSA test role (empty unless `test_assets_enabled`)."
+  value       = module.oidc_test.iam_role_arn
 }
 
 output "oidc_test_kube_manifest" {
-  value = module.oidc_test.kube_manifest
+  description = "Manifest for a pod that tests IRSA with the test role."
+  value       = module.oidc_test.kube_manifest
 }
 
 output "security_group_id" {
-  value = module.security_group.id
+  description = "ID of the security group shared by all nodes."
+  value       = module.security_group.id
 }
 
 output "security_group_name" {
-  value = module.security_group.name
+  description = "Name of the security group shared by all nodes."
+  value       = module.security_group.name
 }
 
