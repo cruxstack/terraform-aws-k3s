@@ -31,6 +31,7 @@ locals {
   oidc_test_enabled = local.oidc_enabled && var.k3s_oidc.test_assets_enabled
 
   k3s_version          = var.k3s_version
+  k3s_cluster_id       = local.enabled ? random_id.k3s_cluster_id[0].hex : ""
   k3s_cluster_token    = local.enabled ? random_password.k3s_cluster_token[0].result : ""
   k3s_server_instances = var.k3s_server_instances
   k3s_agent_instances  = var.k3s_agent_instances
@@ -136,6 +137,7 @@ module "k3s_servers" {
     module.k3s_label.tags,
     { Name = module.k3s_server_label.id },
     { k3s-cluster = module.k3s_label.id },
+    { k3s-cluster-id = local.k3s_cluster_id },
     { k3s-role = "server" },
     local.eip_enabled ? { (local.eip_manager_key_name) = local.eip_manager_key_value } : {},
   )
@@ -212,6 +214,7 @@ module "k3s_agents" {
     module.k3s_agent_label.tags,
     { Name = module.k3s_agent_label.id },
     { k3s-cluster = module.k3s_label.id },
+    { k3s-cluster-id = local.k3s_cluster_id },
     { k3s-role = "agent" }
   )
 
@@ -224,6 +227,13 @@ module "k3s_agents" {
 }
 
 # ------------------------------------------------------------------- shared ---
+
+# scopes the init-status parameter, so a re-created cluster ignores the old one
+resource "random_id" "k3s_cluster_id" {
+  count = local.enabled ? 1 : 0
+
+  byte_length = 4
+}
 
 resource "random_password" "k3s_cluster_token" {
   count = local.enabled ? 1 : 0
@@ -256,6 +266,7 @@ data "cloudinit_config" "this" {
     content_type = "text/x-shellscript"
     content = templatefile("${path.module}/assets/userdata.sh", {
       k3s_version         = local.k3s_version
+      k3s_cluster_id      = local.k3s_cluster_id
       k3s_cluster_token   = local.k3s_cluster_token
       k3s_cluster_domain  = local.dns_enabled ? local.dns_names[0] : ""
       oidc_enabled        = local.oidc_enabled
@@ -324,7 +335,7 @@ module "security_group" {
       key                      = "i-control"
       description              = "allow traffic to k8s control plane"
       type                     = "ingress"
-      protocol                 = "-1"
+      protocol                 = "TCP"
       from_port                = 6443
       to_port                  = 6443
       cidr_blocks              = var.k3s_admin_allowed_cidrs

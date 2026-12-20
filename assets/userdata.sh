@@ -4,6 +4,7 @@ set -eo pipefail
 # --------------------------------------------------------- terraform inputs ---
 
 K3S_VERSION=${k3s_version}
+K3S_CLUSTER_ID=${k3s_cluster_id}
 K3S_CLUSTER_TOKEN=${k3s_cluster_token}
 K3S_CLUSTER_DOMAIN=${k3s_cluster_domain}
 IRSA_ENABLED=${oidc_enabled}
@@ -109,6 +110,28 @@ get_k3s_server_private_ip() {
     --output text --region "$AWS_REGION" 2>/dev/null | head -n 1
 }
 
+get_k3s_unscoped_server_ids() {
+  aws ec2 describe-instances \
+    --filters \
+    "Name=tag:k3s-cluster,Values=$K3S_CLUSTER_NAME" \
+    "Name=tag:k3s-role,Values=server" \
+    "Name=instance-state-name,Values=running" \
+    --query "Reservations[].Instances[?!(Tags[?Key=='k3s-cluster-id'])][].InstanceId" \
+    --output text --region "$AWS_REGION" 2>/dev/null
+}
+
+# servers launched before init-status was scoped by cluster id still use the
+# unscoped parameter, so carry its value over
+adopt_unscoped_init_status() {
+  local SERVER_IDS STATUS
+  [[ -n "$(get_ssm_param "$SSM_PARAM_INIT_STATUS")" ]] && return 0
+  SERVER_IDS=$(get_k3s_unscoped_server_ids)
+  [[ -z "$SERVER_IDS" ]] && return 0
+  STATUS=$(get_ssm_param "$SSM_PARAM_INIT_STATUS_UNSCOPED")
+  [[ "$STATUS" == COMPLETED:* ]] || return 0
+  create_ssm_param "$SSM_PARAM_INIT_STATUS" "$STATUS" || true
+}
+
 install_k3s() {
   local K3S_VERSION=$1
   local K3S_CLUSTER_TOKEN=$2
@@ -209,7 +232,8 @@ AWS_REGION=$(get_aws_region)
 K3S_ROLE=$(get_ec2_instance_tag k3s-role)
 K3S_CLUSTER_NAME=$(get_ec2_instance_tag k3s-cluster)
 INSTANCE_ID=$(get_ec2_instance_id)
-SSM_PARAM_INIT_STATUS="$SSM_PARAM_NAMESPACE/server/init-status"
+SSM_PARAM_INIT_STATUS="$SSM_PARAM_NAMESPACE/server/$K3S_CLUSTER_ID/init-status"
+SSM_PARAM_INIT_STATUS_UNSCOPED="$SSM_PARAM_NAMESPACE/server/init-status"
 SSM_PARAM_KUBECONFIG="$SSM_PARAM_NAMESPACE/server/kubeconfig"
 
 WAIT_TIME_MAX=600 # 10 mins
@@ -218,12 +242,14 @@ WAIT_TIME_TOTAL=0
 mkdir -p $SETUP_WORKSPACE
 cd $SETUP_WORKSPACE
 
+adopt_unscoped_init_status
+
 if [[ "$K3S_ROLE" == "server" ]]; then
   INSTANCE_IP=$(get_ec2_instance_ip "$INSTANCE_ID")
 
-  K3S_TTL_SAN=$INSTANCE_IP
+  K3S_TLS_SAN=$INSTANCE_IP
   if [[ "$K3S_CLUSTER_DOMAIN" != "" ]]; then
-    K3S_TTL_SAN=$K3S_TTL_SAN,$INSTANCE_IP
+    K3S_TLS_SAN=$K3S_TLS_SAN,$K3S_CLUSTER_DOMAIN
   fi
 
   IRSA_ARGS=""
@@ -234,7 +260,7 @@ if [[ "$K3S_ROLE" == "server" ]]; then
   if create_ssm_param "$SSM_PARAM_INIT_STATUS" "PENDING:$INSTANCE_ID"; then
     # elected as cluster leader since first to create param
 
-    install_k3s $K3S_VERSION $K3S_CLUSTER_TOKEN "server --cluster-init --tls-san $K3S_TTL_SAN $IRSA_ARGS"
+    install_k3s $K3S_VERSION $K3S_CLUSTER_TOKEN "server --cluster-init --tls-san $K3S_TLS_SAN $IRSA_ARGS"
     set_ssm_param "$SSM_PARAM_INIT_STATUS" "COMPLETED:$INSTANCE_ID"
     publish_k3s_kubeconfig $SSM_PARAM_KUBECONFIG $INSTANCE_ID $K3S_CLUSTER_DOMAIN
 
@@ -266,7 +292,7 @@ if [[ "$K3S_ROLE" == "server" ]]; then
       terminate_ec2_instance $INSTANCE_ID
     }
 
-    install_k3s $K3S_VERSION $K3S_CLUSTER_TOKEN "server --server https://$SERVER_IP:6443 --tls-san $K3S_TTL_SAN $IRSA_ARGS"
+    install_k3s $K3S_VERSION $K3S_CLUSTER_TOKEN "server --server https://$SERVER_IP:6443 --tls-san $K3S_TLS_SAN $IRSA_ARGS"
   fi
 else
   # agent logic
