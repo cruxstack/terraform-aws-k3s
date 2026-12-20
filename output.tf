@@ -9,17 +9,17 @@ output "eip_public_ips" {
 }
 
 output "oidc_provider_arn" {
-  description = "arn of the iam oidc provider"
+  description = "ARN of the IAM OIDC provider."
   value       = local.oidc_provider_arn
 
 }
 output "oidc_issuer_host" {
-  description = "oidc issuer host"
+  description = "OIDC issuer host."
   value       = local.oidc_issuer_host
 }
 
 output "oidc_issuer_url" {
-  description = "oidc issuer url"
+  description = "OIDC issuer URL."
   value       = local.oidc_issuer_url
 }
 
