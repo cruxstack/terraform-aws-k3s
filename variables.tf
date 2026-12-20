@@ -11,7 +11,7 @@ variable "k3s_version" {
 
 variable "k3s_admin_allowed_cidrs" {
   type        = list(string)
-  description = "List of CIDR block allowed access for cluster control."
+  description = "List of CIDR blocks allowed access for cluster control."
   default     = []
 }
 
@@ -62,7 +62,7 @@ variable "k3s_server_instances" {
 
 variable "logs_group_retention" {
   type        = number
-  description = "Retention in day for CloudWatch Logs"
+  description = "Retention in days for CloudWatch Logs."
   default     = 90
 }
 
