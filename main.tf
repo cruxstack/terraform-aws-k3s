@@ -366,7 +366,7 @@ resource "aws_eip" "this" {
 
 module "eip_manager" {
   source  = "cruxstack/eip-manager/aws"
-  version = "0.3.2"
+  version = "1.0.0"
 
   enabled         = local.eip_enabled
   attributes      = ["eip-manager"]
